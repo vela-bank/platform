@@ -1,0 +1,87 @@
+name: vela-bank
+
+# Dependencias locales de Vela Bank (docs/operations/local-development.md).
+# Sin secretos en Git: los valores salen de .env (ver .env.example).
+# PostgreSQL corre real (ADR-0012); no se emula.
+
+services:
+  postgres-core:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_CORE_DB:-core_banking}
+      POSTGRES_USER: ${POSTGRES_CORE_USER:?definir en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_CORE_PASSWORD:?definir en .env}
+    ports:
+      - "${POSTGRES_CORE_PORT:-5432}:5432"
+    volumes:
+      - postgres-core-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres-transfers:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_TRANSFERS_DB:-transfers}
+      POSTGRES_USER: ${POSTGRES_TRANSFERS_USER:?definir en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_TRANSFERS_PASSWORD:?definir en .env}
+    ports:
+      - "${POSTGRES_TRANSFERS_PORT:-5433}:5432"
+    volumes:
+      - postgres-transfers-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres-keycloak:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${KEYCLOAK_DB:-keycloak}
+      POSTGRES_USER: ${KEYCLOAK_DB_USER:?definir en .env}
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?definir en .env}
+    volumes:
+      - postgres-keycloak-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "no"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres-keycloak:5432/${KEYCLOAK_DB:-keycloak}
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USER:?definir en .env}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?definir en .env}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?definir en .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?definir en .env}
+      KC_HOSTNAME_STRICT: "false"
+    ports:
+      - "${KEYCLOAK_PORT:-8080}:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    depends_on:
+      postgres-keycloak:
+        condition: service_healthy
+
+volumes:
+  postgres-core-data:
+  postgres-transfers-data:
+  postgres-keycloak-data:

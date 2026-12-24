@@ -5,7 +5,7 @@ ARGOCD_SCRIPT := scripts/argocd-bootstrap.sh
 
 .DEFAULT_GOAL := help
 
-.PHONY: help dev-up dev-down dev-reset kind-up argocd-bootstrap
+.PHONY: help require-compose require-env dev-up dev-down dev-reset kind-up argocd-bootstrap
 
 help: ## Muestra los comandos disponibles
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -15,15 +15,18 @@ require-compose:
 	@test -f $(COMPOSE_FILE) \
 		|| { echo "Falta $(COMPOSE_FILE) (llega en el slice A2)." >&2; exit 1; }
 
-dev-up: require-compose ## Levanta PostgreSQL, Redis y Keycloak
-	docker compose -f $(COMPOSE_FILE) up -d --wait
+require-env:
+	@test -f .env || { echo "Falta .env: copiá .env.example a .env y completá valores locales." >&2; exit 1; }
 
-dev-down: require-compose ## Baja las dependencias locales
-	docker compose -f $(COMPOSE_FILE) down
+dev-up: require-compose require-env ## Levanta PostgreSQL, Redis y Keycloak
+	docker compose --env-file .env -f $(COMPOSE_FILE) up -d --wait
 
-dev-reset: require-compose ## Borra volúmenes y recrea las dependencias
-	docker compose -f $(COMPOSE_FILE) down -v
-	docker compose -f $(COMPOSE_FILE) up -d --wait
+dev-down: require-compose require-env ## Baja las dependencias locales
+	docker compose --env-file .env -f $(COMPOSE_FILE) down
+
+dev-reset: require-compose require-env ## Borra volúmenes y recrea las dependencias
+	docker compose --env-file .env -f $(COMPOSE_FILE) down -v
+	docker compose --env-file .env -f $(COMPOSE_FILE) up -d --wait
 
 kind-up: ## Crea el clúster kind local si no existe
 	@command -v kind >/dev/null || { echo "Falta kind en el PATH." >&2; exit 1; }
