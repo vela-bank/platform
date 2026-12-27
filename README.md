@@ -55,11 +55,15 @@ cp .env.example .env
 
 ## Estado
 
-Slice A1 (esqueleto). Próximos slices:
-
-- [ ] A2 — `compose/compose.yml` y realm de Keycloak.
+- [x] A1 — esqueleto y comandos base.
+- [x] A2 — `compose/compose.yml` (PostgreSQL core/transfers/Keycloak, Redis) y realm de Keycloak.
 - [ ] A3 — Floci, `kind/` y bootstrap de Argo CD.
-- [ ] A4 — Observabilidad, `clone-all.sh` y seed sintético.
+- [ ] A4 — Observabilidad, `clone-all.sh` y seed sintético (credenciales de usuarios y secreto del
+  cliente `transfers-service` desde `.env`).
+
+Notas de Keycloak: `sslRequired: none` y realm importado al arrancar (`start-dev --import-realm`).
+El realm no contiene contraseñas ni secretos: los usuarios existen sin credenciales hasta el seed
+de A4, y Keycloak genera el secreto del cliente confidencial `transfers-service` al importar.
 
 ## Documentación relacionada
 
